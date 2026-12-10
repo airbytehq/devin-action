@@ -11,11 +11,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4.4.0
 
       - name: Test Action with minimal inputs
         id: test-minimal
-        uses: ./
+        uses: $/
         with:
           prompt-text: "This is a test of the Devin action"
           devin-token: "test-token-placeholder"
@@ -24,7 +24,7 @@ jobs:
 
       - name: Test Action fails fast with unsupported API version
         id: test-unsupported-version
-        uses: ./
+        uses: $/
         with:
           prompt-text: "This should fail before calling the Devin API"
           devin-token: "test-token-placeholder"
@@ -35,7 +35,7 @@ jobs:
 
       - name: Test Action with output-like lines in the prompt
         id: test-delimiter
-        uses: ./
+        uses: $/
         with:
           prompt-text: "First line.\nEOF\nname=value"
           devin-token: "test-token-placeholder"
@@ -45,7 +45,7 @@ jobs:
 
       - name: Test Action with a session to reuse
         id: test-reuse
-        uses: ./
+        uses: $/
         with:
           prompt-text: "This is a test of the Devin action"
           devin-token: "test-token-placeholder"
@@ -56,7 +56,7 @@ jobs:
 
       - name: Test Action rejects a reuse-session value with a line break
         id: test-reuse-line-break
-        uses: ./
+        uses: $/
         with:
           prompt-text: "This should fail before calling the Devin API"
           devin-token: "test-token-placeholder"

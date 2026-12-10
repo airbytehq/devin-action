@@ -366,7 +366,7 @@ runs:
 
     - name: Post job start comment
       if: inputs.comment-id || inputs.issue-number
-      uses: peter-evans/create-or-update-comment@v4
+      uses: peter-evans/create-or-update-comment@v4.0.0
       id: comment-start
       with:
         token: ${{ inputs.github-token }}
@@ -889,7 +889,7 @@ runs:
 
     - name: Append success comment
       if: steps.comment-start.outputs.comment-id && success()
-      uses: peter-evans/create-or-update-comment@v4
+      uses: peter-evans/create-or-update-comment@v4.0.0
       with:
         token: ${{ inputs.github-token }}
         comment-id: ${{ steps.comment-start.outputs.comment-id }}
@@ -901,7 +901,7 @@ runs:
 
     - name: Append failure comment
       if: failure() && steps.comment-start.outputs.comment-id
-      uses: peter-evans/create-or-update-comment@v4
+      uses: peter-evans/create-or-update-comment@v4.0.0
       with:
         token: ${{ inputs.github-token }}
         comment-id: ${{ steps.comment-start.outputs.comment-id }}
