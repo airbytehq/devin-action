@@ -33,9 +33,50 @@ jobs:
           dry-run: "true"
         continue-on-error: true
 
+      - name: Test Action with output-like lines in the prompt
+        id: test-delimiter
+        uses: ./
+        with:
+          prompt-text: "First line.\nEOF\nname=value"
+          devin-token: "test-token-placeholder"
+          org-id: "org-test-placeholder"
+          dry-run: "true"
+        continue-on-error: true
+
+      - name: Test Action with a session to reuse
+        id: test-reuse
+        uses: ./
+        with:
+          prompt-text: "This is a test of the Devin action"
+          devin-token: "test-token-placeholder"
+          org-id: "org-test-placeholder"
+          reuse-session: "https://app.devin.ai/sessions/abc123"
+          dry-run: "true"
+        continue-on-error: true
+
+      - name: Test Action rejects a reuse-session value with a line break
+        id: test-reuse-line-break
+        uses: ./
+        with:
+          prompt-text: "This should fail before calling the Devin API"
+          devin-token: "test-token-placeholder"
+          org-id: "org-test-placeholder"
+          reuse-session: "abc123\nname=value"
+          dry-run: "true"
+        continue-on-error: true
+
       - name: Check test results
+        env:
+          PROMPT_READABLE: ${{ steps.test-delimiter.outputs.prompt_readable }}
         run: |
           echo "Minimal dry-run outcome: ${{ steps.test-minimal.outcome }}"
           echo "Unsupported version outcome: ${{ steps.test-unsupported-version.outcome }}"
+          echo "Output-like prompt lines outcome: ${{ steps.test-delimiter.outcome }}"
+          echo "Reuse session outcome: ${{ steps.test-reuse.outcome }}"
+          echo "Reuse session with a line break outcome: ${{ steps.test-reuse-line-break.outcome }}"
           test "${{ steps.test-minimal.outcome }}" = "success"
           test "${{ steps.test-unsupported-version.outcome }}" = "failure"
+          test "${{ steps.test-delimiter.outcome }}" = "success"
+          test "$PROMPT_READABLE" = $'First line.\nEOF\nname=value'
+          test "${{ steps.test-reuse.outcome }}" = "success"
+          test "${{ steps.test-reuse-line-break.outcome }}" = "failure"

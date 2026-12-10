@@ -335,20 +335,29 @@ runs:
 
         echo "Final prompt built successfully"
         echo "::group::📝 Devin Prompt Preview"
+        # The runner reads lines that start with '::' as workflow commands. Pause them while the
+        # prompt, which holds issue and comment text, is printed.
+        stop_token="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+        echo "::stop-commands::${stop_token}"
         printf '%s\n' "$final_prompt"
+        echo "::${stop_token}::"
         echo "::endgroup::"
+
+        # The prompt holds issue and comment text: a line in it equal to a fixed delimiter would end
+        # the value early and turn the lines after it into outputs of this step.
+        delimiter="ghadelimiter_$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
 
         # Save prompt to output (properly escaped for safe YAML/JSON processing)
         # Use base64 encoding to safely handle any special characters including quotes
-        echo "prompt<<EOF" >> "$GITHUB_OUTPUT"
+        echo "prompt<<${delimiter}" >> "$GITHUB_OUTPUT"
         printf '%s' "$final_prompt" | base64 | tr -d '\n' >> "$GITHUB_OUTPUT"
-        echo >> "$GITHUB_OUTPUT"  # Add newline before EOF
-        echo "EOF" >> "$GITHUB_OUTPUT"
+        echo >> "$GITHUB_OUTPUT"  # Add newline before the delimiter
+        echo "${delimiter}" >> "$GITHUB_OUTPUT"
 
         # Also save a human-readable version for debugging
-        echo "prompt_readable<<EOF" >> "$GITHUB_OUTPUT"
+        echo "prompt_readable<<${delimiter}" >> "$GITHUB_OUTPUT"
         printf '%s\n' "$final_prompt" >> "$GITHUB_OUTPUT"
-        echo "EOF" >> "$GITHUB_OUTPUT"
+        echo "${delimiter}" >> "$GITHUB_OUTPUT"
 
     - name: Generate run link
       id: vars
@@ -419,6 +428,12 @@ runs:
         if [[ -n "$INPUT_REUSE_SESSION" ]]; then
           reuse_input="$INPUT_REUSE_SESSION"
           
+          # session-id and session-url are single-line outputs: a line break would start another output.
+          if [[ "$reuse_input" == *[$'\r\n']* ]]; then
+            echo "::error::The reuse-session input must be a single line."
+            exit 1
+          fi
+
           echo "::group::🔄 Session Reuse Configuration"
           echo "Raw reuse-session input: $reuse_input"
           
@@ -718,6 +733,12 @@ runs:
           exit 1
         fi
 
+        # Both values become single-line outputs: a line break would start another output.
+        if [[ "${session_id}${session_url}" == *[$'\r\n']* ]]; then
+          echo "::error::The Devin API returned a session ID or URL with a line break."
+          exit 1
+        fi
+
         echo "Devin session created successfully!"
         echo "::group::📤 Action Outputs"
         echo "session-id=$session_id"
@@ -815,6 +836,11 @@ runs:
             sleep "$poll_interval"
             continue
           fi
+          # The status becomes a single-line output: a line break would start another output.
+          if [[ "$current_status" == *[$'\r\n']* ]]; then
+            echo "::error::The Devin API returned a status with a line break."
+            exit 1
+          fi
           echo "  Current status_detail: $current_status"
 
           # Any non-working status_detail means the session has stopped
@@ -837,8 +863,8 @@ runs:
                 ""
               end
             ')
-            # Use heredoc with unique delimiter for multi-line summary
-            summary_delim="DEVIN_EOF_${RANDOM}_$(date +%s)"
+            # Random delimiter, so no line in the message can end the value early
+            summary_delim="ghadelimiter_$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
             echo "summary<<$summary_delim" >> $GITHUB_OUTPUT
             printf '%s' "$last_message" >> $GITHUB_OUTPUT
             echo >> $GITHUB_OUTPUT
@@ -847,7 +873,7 @@ runs:
             # Output: structured-output (compact JSON)
             if echo "$response_body" | jq -e 'has("structured_output") and .structured_output != null' >/dev/null; then
               structured_output=$(echo "$response_body" | jq -c '.structured_output')
-              structured_output_delim="DEVIN_STRUCTURED_OUTPUT_EOF_${RANDOM}_$(date +%s)"
+              structured_output_delim="ghadelimiter_$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
               echo "structured-output<<$structured_output_delim" >> $GITHUB_OUTPUT
               printf '%s' "$structured_output" >> $GITHUB_OUTPUT
               echo >> $GITHUB_OUTPUT
