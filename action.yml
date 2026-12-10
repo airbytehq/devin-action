@@ -335,7 +335,12 @@ runs:
 
         echo "Final prompt built successfully"
         echo "::group::📝 Devin Prompt Preview"
+        # The runner reads lines that start with '::' as workflow commands. Pause them while the
+        # prompt, which holds issue and comment text, is printed.
+        stop_token="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+        echo "::stop-commands::${stop_token}"
         printf '%s\n' "$final_prompt"
+        echo "::${stop_token}::"
         echo "::endgroup::"
 
         # The prompt holds issue and comment text: a line in it equal to a fixed delimiter would end
@@ -423,6 +428,12 @@ runs:
         if [[ -n "$INPUT_REUSE_SESSION" ]]; then
           reuse_input="$INPUT_REUSE_SESSION"
           
+          # session-id and session-url are single-line outputs: a line break would start another output.
+          if [[ "$reuse_input" == *[$'\r\n']* ]]; then
+            echo "::error::The reuse-session input must be a single line."
+            exit 1
+          fi
+
           echo "::group::🔄 Session Reuse Configuration"
           echo "Raw reuse-session input: $reuse_input"
           
@@ -722,6 +733,12 @@ runs:
           exit 1
         fi
 
+        # Both values become single-line outputs: a line break would start another output.
+        if [[ "${session_id}${session_url}" == *[$'\r\n']* ]]; then
+          echo "::error::The Devin API returned a session ID or URL with a line break."
+          exit 1
+        fi
+
         echo "Devin session created successfully!"
         echo "::group::📤 Action Outputs"
         echo "session-id=$session_id"
@@ -818,6 +835,11 @@ runs:
             fi
             sleep "$poll_interval"
             continue
+          fi
+          # The status becomes a single-line output: a line break would start another output.
+          if [[ "$current_status" == *[$'\r\n']* ]]; then
+            echo "::error::The Devin API returned a status with a line break."
+            exit 1
           fi
           echo "  Current status_detail: $current_status"
 
