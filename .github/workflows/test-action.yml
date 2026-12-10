@@ -33,9 +33,24 @@ jobs:
           dry-run: "true"
         continue-on-error: true
 
+      - name: Test Action with output-like lines in the prompt
+        id: test-delimiter
+        uses: ./
+        with:
+          prompt-text: "First line.\nEOF\nname=value"
+          devin-token: "test-token-placeholder"
+          org-id: "org-test-placeholder"
+          dry-run: "true"
+        continue-on-error: true
+
       - name: Check test results
+        env:
+          PROMPT_READABLE: ${{ steps.test-delimiter.outputs.prompt_readable }}
         run: |
           echo "Minimal dry-run outcome: ${{ steps.test-minimal.outcome }}"
           echo "Unsupported version outcome: ${{ steps.test-unsupported-version.outcome }}"
+          echo "Output-like prompt lines outcome: ${{ steps.test-delimiter.outcome }}"
           test "${{ steps.test-minimal.outcome }}" = "success"
           test "${{ steps.test-unsupported-version.outcome }}" = "failure"
+          test "${{ steps.test-delimiter.outcome }}" = "success"
+          test "$PROMPT_READABLE" = $'First line.\nEOF\nname=value'

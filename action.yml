@@ -338,17 +338,21 @@ runs:
         printf '%s\n' "$final_prompt"
         echo "::endgroup::"
 
+        # The prompt holds issue and comment text: a line in it equal to a fixed delimiter would end
+        # the value early and turn the lines after it into outputs of this step.
+        delimiter="ghadelimiter_$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+
         # Save prompt to output (properly escaped for safe YAML/JSON processing)
         # Use base64 encoding to safely handle any special characters including quotes
-        echo "prompt<<EOF" >> "$GITHUB_OUTPUT"
+        echo "prompt<<${delimiter}" >> "$GITHUB_OUTPUT"
         printf '%s' "$final_prompt" | base64 | tr -d '\n' >> "$GITHUB_OUTPUT"
-        echo >> "$GITHUB_OUTPUT"  # Add newline before EOF
-        echo "EOF" >> "$GITHUB_OUTPUT"
+        echo >> "$GITHUB_OUTPUT"  # Add newline before the delimiter
+        echo "${delimiter}" >> "$GITHUB_OUTPUT"
 
         # Also save a human-readable version for debugging
-        echo "prompt_readable<<EOF" >> "$GITHUB_OUTPUT"
+        echo "prompt_readable<<${delimiter}" >> "$GITHUB_OUTPUT"
         printf '%s\n' "$final_prompt" >> "$GITHUB_OUTPUT"
-        echo "EOF" >> "$GITHUB_OUTPUT"
+        echo "${delimiter}" >> "$GITHUB_OUTPUT"
 
     - name: Generate run link
       id: vars
@@ -837,8 +841,8 @@ runs:
                 ""
               end
             ')
-            # Use heredoc with unique delimiter for multi-line summary
-            summary_delim="DEVIN_EOF_${RANDOM}_$(date +%s)"
+            # Random delimiter, so no line in the message can end the value early
+            summary_delim="ghadelimiter_$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
             echo "summary<<$summary_delim" >> $GITHUB_OUTPUT
             printf '%s' "$last_message" >> $GITHUB_OUTPUT
             echo >> $GITHUB_OUTPUT
@@ -847,7 +851,7 @@ runs:
             # Output: structured-output (compact JSON)
             if echo "$response_body" | jq -e 'has("structured_output") and .structured_output != null' >/dev/null; then
               structured_output=$(echo "$response_body" | jq -c '.structured_output')
-              structured_output_delim="DEVIN_STRUCTURED_OUTPUT_EOF_${RANDOM}_$(date +%s)"
+              structured_output_delim="ghadelimiter_$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
               echo "structured-output<<$structured_output_delim" >> $GITHUB_OUTPUT
               printf '%s' "$structured_output" >> $GITHUB_OUTPUT
               echo >> $GITHUB_OUTPUT
