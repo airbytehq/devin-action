@@ -321,8 +321,10 @@ The structured output can then be consumed by later workflow steps:
 
 ```yaml
 - name: Use structured output
-  run: |
-    echo '${{ steps.devin.outputs.structured-output }}' | jq .
+  env:
+    # Pass outputs through env: Devin writes this text, and in run: it would be read as shell code.
+    STRUCTURED_OUTPUT: ${{ steps.devin.outputs.structured-output }}
+  run: printf '%s\n' "$STRUCTURED_OUTPUT" | jq .
 ```
 
 ### Inline Schema (JSON)
